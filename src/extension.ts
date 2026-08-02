@@ -32,6 +32,29 @@ function loadCache() {
 export function activate(context: vscode.ExtensionContext) {
     loadCache();
 
+    const getAssetIdAtPosition = (document: vscode.TextDocument, position: vscode.Position): string | undefined => {
+        const lineText = document.lineAt(position.line).text;
+        const patterns = [/ASSET_ID_TAG\((\d+)\)/g, /"id"\s*:\s*"?(\d+)"?/g];
+
+        for (const pattern of patterns) {
+            let match: RegExpExecArray | null;
+            while ((match = pattern.exec(lineText)) !== null) {
+                const matchedId = match[1];
+                if (!matchedId) {
+                    continue;
+                }
+
+                const start = match.index;
+                const end = start + match[0].length;
+                if (position.character >= start && position.character <= end) {
+                    return matchedId;
+                }
+            }
+        }
+
+        return undefined;
+    };
+
     const watcher = vscode.workspace.createFileSystemWatcher('**/assetInfoCache.json');
     watcher.onDidChange(loadCache);
     watcher.onDidCreate(loadCache);
@@ -41,16 +64,33 @@ export function activate(context: vscode.ExtensionContext) {
     const hintProvider = vscode.languages.registerInlayHintsProvider({ scheme: 'file' }, {
         provideInlayHints(document, range) {
             const hints: vscode.InlayHint[] = [];
-            const regex = /ASSET_ID_TAG\((\d+)\)/g;
             const text = document.getText(range);
-            let match;
-            while ((match = regex.exec(text)) !== null) {
-                const asset = assets.find(a => a.id === match![1]);
-                if (asset) {
-                    const pos = document.positionAt(match.index + match[0].length);
+            const rangeOffset = document.offsetAt(range.start);
+
+            const addHintsFromPattern = (pattern: RegExp) => {
+                let match: RegExpExecArray | null;
+                while ((match = pattern.exec(text)) !== null) {
+                    const matchedId = match[1];
+                    if (!matchedId) {
+                        continue;
+                    }
+
+                    const asset = assets.find(a => a.id === matchedId);
+                    if (!asset) {
+                        continue;
+                    }
+
+                    const pos = document.positionAt(rangeOffset + match.index + match[0].length);
                     hints.push(new vscode.InlayHint(pos, ` ➞ ${asset.name}`));
                 }
-            }
+            };
+
+            // Existing game-script style: ASSET_ID_TAG(36)
+            addHintsFromPattern(/ASSET_ID_TAG\((\d+)\)/g);
+
+            // JSON style: "id": "36" or "id": 36
+            addHintsFromPattern(/"id"\s*:\s*"?(\d+)"?/g);
+
             return hints;
         }
     });
@@ -72,11 +112,10 @@ export function activate(context: vscode.ExtensionContext) {
     // 3. HOVER
     const hoverProvider = vscode.languages.registerHoverProvider({ scheme: 'file' }, {
         provideHover(document, position) {
-            const range = document.getWordRangeAtPosition(position, /ASSET_ID_TAG\((\d+)\)/);
-            if (!range) return;
+            const assetId = getAssetIdAtPosition(document, position);
+            if (!assetId) return;
 
-            const match = document.getText(range).match(/\d+/);
-            const asset = assets.find(a => a.id === (match ? match[0] : ''));
+            const asset = assets.find(a => a.id === assetId);
 
             if (asset) {
                 const md = new vscode.MarkdownString();
@@ -92,11 +131,10 @@ export function activate(context: vscode.ExtensionContext) {
 		// 4. GO TO DEFINITION (Ctrl+Click)
 		const definitionProvider = vscode.languages.registerDefinitionProvider({ scheme: 'file' }, {
 				provideDefinition(document, position) {
-						const range = document.getWordRangeAtPosition(position, /ASSET_ID_TAG\((\d+)\)/);
-						if (!range) return;
+                        const assetId = getAssetIdAtPosition(document, position);
+                        if (!assetId) return;
 
-						const match = document.getText(range).match(/\d+/);
-						const asset = assets.find(a => a.id === (match ? match[0] : ''));
+                        const asset = assets.find(a => a.id === assetId);
 
 						if (asset) {
 								const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
