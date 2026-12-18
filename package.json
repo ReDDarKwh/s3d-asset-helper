@@ -2,7 +2,7 @@
   "name": "s3d-asset-helper",
   "displayName": "s3d-asset-helper",
   "description": "Helps with asset IDs in code",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "engines": {
     "vscode": "^1.107.0"
   },
