@@ -93,24 +93,25 @@ const schemaProvider: vscode.TextDocumentContentProvider = {
 };
 
 // Adds `**/*.meta` to the workspace's files.exclude, or takes that one entry out.
-async function applyHideMetaFiles(context: vscode.ExtensionContext, changed: boolean) {
+async function applyHideMetaFiles(context: vscode.ExtensionContext) {
     const hide = vscode.workspace.getConfiguration('s3d').get<boolean>('hideMetaFiles', false);
-    // Off and never on here: leave an entry of the user's own alone.
+    // Whether the entry was added here: one of the user's own is left alone.
     const added = context.workspaceState.get<boolean>('hidMetaFiles', false);
-    if (!vscode.workspace.workspaceFolders || !(hide || changed || added)) {
+    if (!vscode.workspace.workspaceFolders || hide === added) {
         return;
     }
     const files = vscode.workspace.getConfiguration('files');
     const exclude = { ...files.inspect<Record<string, boolean>>('exclude')?.workspaceValue };
-    if (hide !== (exclude['**/*.meta'] === true)) {
-        if (hide) {
-            exclude['**/*.meta'] = true;
-        } else {
-            delete exclude['**/*.meta'];
+    if (hide) {
+        if (exclude['**/*.meta'] === true) {
+            return;
         }
-        await files.update('exclude', Object.keys(exclude).length ? exclude : undefined,
-            vscode.ConfigurationTarget.Workspace);
+        exclude['**/*.meta'] = true;
+    } else {
+        delete exclude['**/*.meta'];
     }
+    await files.update('exclude', Object.keys(exclude).length ? exclude : undefined,
+        vscode.ConfigurationTarget.Workspace);
     await context.workspaceState.update('hidMetaFiles', hide);
 }
 
@@ -230,9 +231,9 @@ export function activate(context: vscode.ExtensionContext) {
         }),
         vscode.workspace.onDidChangeConfiguration(event => {
             if (event.affectsConfiguration('s3d.hideMetaFiles')) {
-                applyHideMetaFiles(context, true);
+                applyHideMetaFiles(context);
             }
         }),
     );
-    applyHideMetaFiles(context, false);
+    applyHideMetaFiles(context);
 }
