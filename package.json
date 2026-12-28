@@ -1,18 +1,98 @@
 {
   "name": "s3d-asset-helper",
   "displayName": "s3d-asset-helper",
-  "description": "Helps with asset IDs in code",
-  "version": "0.0.3",
+  "description": "Asset IDs and .meta files of the S3D (shady3d) engine",
+  "version": "0.1.0",
   "engines": {
     "vscode": "^1.107.0"
   },
   "categories": [
     "Other"
   ],
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished",
+    "onFileSystem:s3d-schema"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
-    "languages": []
+    "languages": [
+      {
+        "id": "json",
+        "extensions": [
+          ".meta"
+        ]
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "*.png.meta",
+        "url": "s3d-schema:///png.json"
+      },
+      {
+        "fileMatch": [
+          "*.wav.meta",
+          "*.ogg.meta",
+          "*.flac.meta",
+          "*.mp3.meta"
+        ],
+        "url": "s3d-schema:///audio.json"
+      },
+      {
+        "fileMatch": "*.prefab.meta",
+        "url": "s3d-schema:///prefab.json"
+      }
+    ],
+    "configuration": {
+      "title": "S3D Asset Helper",
+      "properties": {
+        "s3d.hideMetaFiles": {
+          "type": "boolean",
+          "default": false,
+          "description": "Hide .meta files: adds **/*.meta to the workspace's files.exclude."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "s3d.copyAssetId",
+        "title": "S3D: Copy asset ID"
+      },
+      {
+        "command": "s3d.findReferences",
+        "title": "S3D: Find references to asset"
+      },
+      {
+        "command": "s3d.findReferencesToId",
+        "title": "S3D: Find references to asset"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "s3d.copyAssetId",
+          "when": "!explorerResourceIsFolder",
+          "group": "6_copypath@10"
+        },
+        {
+          "command": "s3d.findReferences",
+          "when": "!explorerResourceIsFolder",
+          "group": "6_copypath@11"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "s3d.findReferencesToId",
+          "when": "resourceExtname =~ /^\\.(cpp|hpp|h|c|json|config|prefab|level|matinst|particles|curve|input|model|signal|animgraph|rml|rcss|inputscript|mat)$/",
+          "group": "navigation@100"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "s3d.findReferences",
+          "when": "false"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
